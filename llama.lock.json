@@ -1,0 +1,20 @@
+{
+  "_nota": "Versão do llama.cpp fixada. Binários prontos para Linux x86_64 com CUDA 12.8 (exige driver NVIDIA >= 570; GPUs Blackwell, como a RTX 5090, precisam de CUDA >= 12.8). Os hashes são os publicados pelo GitHub.",
+  "build": "b13041",
+  "commit": "56354d960",
+  "publicado_em": "2026-12-07",
+  "plataforma": "linux-x86_64-cuda-12.8",
+  "base_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13041",
+  "assets": [
+    {
+      "name": "llama-b13041-bin-ubuntu-cuda-12.8-x64.tar.gz",
+      "size_bytes": 230300989,
+      "sha256": "59833dd1371f6c125420658287d23116eac05ea3ef35ae78e86f4b2b5f5a5b34"
+    },
+    {
+      "name": "cudart-llama-b13041-bin-ubuntu-cuda-12.8-x64.tar.gz",
+      "size_bytes": 594379645,
+      "sha256": "afbcd285b362cb4bf58c2c8d7afb1b07c0191535f88304251cda4c5a7d59061b"
+    }
+  ]
+}

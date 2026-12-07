@@ -1,0 +1,7 @@
+*.gguf
+*.part
+*.invalido
+models/
+llama.cpp/
+__pycache__/
+.DS_Store

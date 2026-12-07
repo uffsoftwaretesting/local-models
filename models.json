@@ -1,0 +1,40 @@
+{
+  "_nota": "Todos em Q6_K (GGUF). SHA-256 e tamanhos conferidos contra o Hugging Face em 06/12/2026. Os arquivos ficam em <models-dir>/<nome do repositório>/<arquivo>. 'chat_template_kwargs' é enviado em cada requisição; null = não enviar nada.",
+  "models": {
+    "Qwen3-4B": {
+      "tipo": "SLM", "familia": "Qwen3", "parametros": "4B",
+      "repo": "Qwen/Qwen3-4B-GGUF", "file": "Qwen3-4B-Q6_K.gguf",
+      "size_bytes": 3306260704,
+      "sha256": "8a08533841623c2a689763b9318d8e27b3e052ad5b38015d4be4c04fa96f68a3",
+      "chat_template_kwargs": {"enable_thinking": false}
+    },
+    "Qwen3-32B": {
+      "tipo": "LLM", "familia": "Qwen3", "parametros": "32B",
+      "repo": "Qwen/Qwen3-32B-GGUF", "file": "Qwen3-32B-Q6_K.gguf",
+      "size_bytes": 26883306112,
+      "sha256": "c4c7c3cb6da260df1fe1d3cfd090a32dc7cc348f1278158be18e301f390d6f6e",
+      "chat_template_kwargs": {"enable_thinking": false}
+    },
+    "gemma-4-E4B": {
+      "tipo": "SLM", "familia": "Gemma 4", "parametros": "E4B (4,5B efetivos)",
+      "repo": "unsloth/gemma-4-E4B-it-GGUF", "file": "gemma-4-E4B-it-Q6_K.gguf",
+      "size_bytes": 7074929792,
+      "sha256": "fd83f3ef44d22e00ff0f638753dde9a66a83e8ccf79c11024f47d383c489531b",
+      "chat_template_kwargs": null
+    },
+    "gemma-4-31B": {
+      "tipo": "LLM", "familia": "Gemma 4", "parametros": "31B",
+      "repo": "unsloth/gemma-4-31B-it-GGUF", "file": "gemma-4-31B-it-Q6_K.gguf",
+      "size_bytes": 25201486784,
+      "sha256": "4660692bca96f1d9d19c550641088789c8c0c25bb07965a1e2798e3cb16885fb",
+      "chat_template_kwargs": null
+    },
+    "Phi-4-mini": {
+      "tipo": "SLM", "familia": "Phi-4", "parametros": "3,8B",
+      "repo": "unsloth/Phi-4-mini-instruct-GGUF", "file": "Phi-4-mini-instruct-Q6_K.gguf",
+      "size_bytes": 3155622880,
+      "sha256": "72b8446a3db55617950bef48d296659050867cca41bd7a7be4622010c9589400",
+      "chat_template_kwargs": null
+    }
+  }
+}
