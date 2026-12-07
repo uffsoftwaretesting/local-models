@@ -15,10 +15,11 @@ Todos em quantização **Q6_K** (GGUF), em pares da mesma família (um pequeno e
 | `gemma-4-E4B` | SLM | E4B (4,5B efetivos) | 7,1 GB | [unsloth/gemma-4-E4B-it-GGUF](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF) |
 | `gemma-4-31B` | LLM | 31B | 25,2 GB | [unsloth/gemma-4-31B-it-GGUF](https://huggingface.co/unsloth/gemma-4-31B-it-GGUF) |
 | `Phi-4-mini` | SLM | 3,8B | 3,2 GB | [unsloth/Phi-4-mini-instruct-GGUF](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) |
+| `GPT-6.1-Sol` | LLM (API) | não divulgado | — | OpenAI, **só por API** (veja [Modelo remoto](#modelo-remoto-gpt-61-sol)) |
 
 A Qwen publica o GGUF Q6_K oficial. O Google e a Microsoft não publicam GGUF oficial nessa quantização, então os modelos Gemma e Phi vêm do mesmo quantizador de terceiros (unsloth). O SHA-256 de cada arquivo está em `models.json`, e o download só é aceito se o hash conferir.
 
-O modelo de referência por API do experimento (GPT-6.1 Sol) não faz parte deste projeto, porque não roda localmente.
+Os cinco primeiros rodam localmente. O GPT-6.1 Sol é o modelo de referência por API do experimento: não há arquivo para baixar, e a ferramenta o trata como modelo remoto.
 
 ## Requisitos
 
@@ -69,6 +70,31 @@ curl -s localhost:8080/v1/chat/completions -H 'Content-Type: application/json' -
   "chat_template_kwargs": {"enable_thinking": false}
 }'
 ```
+
+## Modelo remoto (GPT-6.1 Sol)
+
+Ele só existe como serviço da OpenAI, então não há `download`, `verify` nem `serve` para ele. Em vez disso:
+
+1. **Preencha o identificador:** em `models.json`, coloque em `"api_model"` o identificador exato do modelo na API (o texto do campo `model`). Enquanto estiver `null`, a ferramenta avisa em vez de chamar.
+2. **Defina a chave por variável de ambiente**, na sua conta: `export OPENAI_API_KEY=...`. Nunca a coloque em arquivos do repositório nem em `/backup`, que todos os usuários das máquinas leem. A chave não é gravada em nenhum registro.
+3. **Use:**
+
+```bash
+python3 localllm.py list                                    # mostra se api_model e a chave estão ok
+python3 localllm.py smoke GPT-6.1-Sol                       # uma chamada de teste, com tokens usados
+python3 localllm.py ask GPT-6.1-Sol "sua pergunta" --max-tokens 800 --temperature 0 --seed 1
+```
+
+**Registro de cada resposta.** Toda chamada acrescenta uma linha a `~/.local/share/localllm/respostas/GPT-6.1-Sol.jsonl` (ou ao arquivo dado em `--log`) com a resposta bruta, a data, o identificador pedido e o devolvido pela API, o id da requisição, os tokens usados e o corpo enviado (sem a chave). Modelos de API são descontinuados, então guarde esses arquivos junto com os resultados do experimento.
+
+**Ajustes no registro**, se a API recusar algo: `"envia_temperatura": false` e/ou `"envia_seed": false` (alguns modelos de raciocínio não aceitam), `"max_tokens_param": "max_completion_tokens"` (outro nome para o limite de tokens) e `"request_defaults"` para parâmetros fixos extras.
+
+**Limites a conhecer**
+- O cliente usa `/chat/completions`. Se o modelo exigir outra API (por exemplo a Responses API), o cliente precisa ser adaptado.
+- Modelos de raciocínio gastam o limite de tokens pensando; se a resposta vier vazia com `finish_reason=length`, aumente `--max-tokens`.
+- O tempo de uma API inclui rede e a carga dos servidores do provedor, então **não é comparável** aos tempos dos modelos locais. Para custo, use os tokens registrados.
+- Sem semente ou temperatura fixas, a resposta pode variar entre execuções.
+- O cliente foi testado só contra um servidor local compatível com o protocolo (chave e identificador de teste), e **ainda não contra a API real da OpenAI**.
 
 ## Reprodutibilidade
 

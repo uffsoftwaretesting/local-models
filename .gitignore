@@ -5,3 +5,4 @@ models/
 llama.cpp/
 __pycache__/
 .DS_Store
+respostas/

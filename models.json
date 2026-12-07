@@ -29,6 +29,19 @@
       "sha256": "4660692bca96f1d9d19c550641088789c8c0c25bb07965a1e2798e3cb16885fb",
       "chat_template_kwargs": null
     },
+    "GPT-6.1-Sol": {
+      "_nota": "Modelo remoto (só por API): não há arquivo para baixar. Preencha 'api_model' com o identificador exato do modelo na API. A chave vem da variável de ambiente indicada em 'api_key_env'. Se a API recusar temperatura ou semente, ponha 'envia_temperatura'/'envia_seed' como false; se exigir outro nome para o limite de tokens, ajuste 'max_tokens_param' (ex.: max_completion_tokens). O cliente usa /chat/completions.",
+      "tipo": "LLM (API)", "familia": "GPT", "parametros": "não divulgado",
+      "remoto": true, "provedor": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "api_model": null,
+      "api_key_env": "OPENAI_API_KEY",
+      "max_tokens_param": "max_tokens",
+      "envia_temperatura": true,
+      "envia_seed": true,
+      "request_defaults": {},
+      "chat_template_kwargs": null
+    },
     "Phi-4-mini": {
       "tipo": "SLM", "familia": "Phi-4", "parametros": "3,8B",
       "repo": "unsloth/Phi-4-mini-instruct-GGUF", "file": "Phi-4-mini-instruct-Q6_K.gguf",

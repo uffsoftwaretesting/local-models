@@ -96,7 +96,13 @@ def fetch(url, dest, size, sha256):
     os.replace(part, dest)
 
 
+def is_remote(name):
+    return bool(REG[name].get("remoto"))
+
+
 def status(a, name):
+    if is_remote(name):
+        return "remoto"
     p, m = model_path(a, name), REG[name]
     if not os.path.exists(p):
         return "ausente"
@@ -106,9 +112,15 @@ def status(a, name):
 # ---------- comandos ----------
 def cmd_list(a):
     print(f"modelos em: {models_dir(a)}\nllama.cpp {LOCK['build']} em: {llama_dir(a)}\n")
-    print(f"{'nome':13s} {'tipo':4s} {'parâmetros':20s} {'tamanho':>8s}  estado")
+    print(f"{'nome':13s} {'tipo':9s} {'parâmetros':20s} {'tamanho':>8s}  estado")
     for n, m in REG.items():
-        print(f"{n:13s} {m['tipo']:4s} {m['parametros']:20s} {m['size_bytes'] / GB:6.1f}GB  {status(a, n)}")
+        if is_remote(n):
+            estado = "remoto"
+            estado += "; api_model " + ("ok" if m.get("api_model") else "A PREENCHER")
+            estado += "; chave " + ("ok" if os.environ.get(m["api_key_env"]) else f"ausente ({m['api_key_env']})")
+            print(f"{n:13s} {m['tipo']:9s} {m['parametros']:20s} {'-':>8s}  {estado}")
+        else:
+            print(f"{n:13s} {m['tipo']:9s} {m['parametros']:20s} {m['size_bytes'] / GB:6.1f}GB  {status(a, n)}")
 
 
 def cmd_install_llama(a):
@@ -130,6 +142,9 @@ def cmd_install_llama(a):
 
 def cmd_download(a):
     for n in pick(a.models):
+        if is_remote(n):
+            print(f"{n}: modelo remoto (API), nada a baixar")
+            continue
         m, p = REG[n], model_path(a, n)
         if status(a, n) == "presente" and not a.verify:
             print(f"{n}: já presente (use --verify para conferir o SHA-256)")
@@ -146,6 +161,9 @@ def cmd_download(a):
 def cmd_verify(a):
     bad = 0
     for n in pick(a.models):
+        if is_remote(n):
+            print(f"{n}: modelo remoto (API), sem arquivo para verificar")
+            continue
         if status(a, n) != "presente":
             print(f"{n}: {status(a, n)}")
             bad += 1
@@ -181,6 +199,8 @@ def server_args(a, name, port):
 
 
 def cmd_serve(a):
+    if is_remote(a.model):
+        sys.exit(f"{a.model} é um modelo remoto (API): não há servidor local para subir. Use: python3 localllm.py ask {a.model} \"pergunta\"")
     exe, env = server_bin(a)
     args = [exe] + server_args(a, a.model, a.port)
     print("servidor OpenAI-compatível em", f"http://{a.host}:{a.port}/v1 (Ctrl+C para parar)")
@@ -195,6 +215,13 @@ def _post(port, path, body, timeout=600):
 
 
 def cmd_smoke(a):
+    if is_remote(a.model):
+        raw, rec = remote_chat(a.model, [{"role": "user", "content": "Write a one-line Python function that returns the square of x."}],
+                               a, max_tokens=120, temperature=0, seed=1)
+        print(f"{a.model}: respondeu em {rec['tempo_s']}s | modelo devolvido pela API: {rec['modelo_devolvido']}")
+        print("resposta:", _texto(raw)[:200])
+        print(f"tokens: {rec['uso']} | registro em: {rec['_arquivo']}")
+        return
     exe, env = server_bin(a)
     port = a.port
     proc = subprocess.Popen([exe] + server_args(a, a.model, port), env=env,
@@ -232,6 +259,67 @@ def cmd_smoke(a):
             proc.kill()
 
 
+# ---------- modelos remotos (API compatível com OpenAI) ----------
+def remote_cfg(name):
+    m = REG[name]
+    if not m.get("api_model"):
+        sys.exit(f"{name}: preencha \"api_model\" em models.json com o identificador exato do modelo na API.")
+    key = os.environ.get(m["api_key_env"])
+    if not key:
+        sys.exit(f"{name}: defina a chave na variável {m['api_key_env']} (export {m['api_key_env']}=...). "
+                 "Não a coloque em arquivos do repositório nem em /backup (legível por todos).")
+    base = os.environ.get("LOCALLLM_API_BASE_URL") or m["base_url"]  # a variável permite testar contra um servidor local
+    return m, key, base.rstrip("/")
+
+
+def remote_chat(name, messages, a, max_tokens=512, temperature=None, seed=None):
+    """Uma chamada à API. Grava a resposta bruta e os metadados em <HOME>/respostas/<modelo>.jsonl
+    (nunca a chave). Devolve (resposta bruta, registro)."""
+    m, key, base = remote_cfg(name)
+    body = {"model": m["api_model"], "messages": messages, **m.get("request_defaults", {})}
+    body[m.get("max_tokens_param", "max_tokens")] = max_tokens
+    if m.get("envia_temperatura", True) and temperature is not None:
+        body["temperature"] = temperature
+    if m.get("envia_seed", True) and seed is not None:
+        body["seed"] = seed
+    req = urllib.request.Request(base + "/chat/completions", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            raw, rid = json.loads(r.read()), r.headers.get("x-request-id")
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode("utf-8", "replace")[:500].replace(key, "***")
+        sys.exit(f"{name}: erro HTTP {e.code}: {msg}")
+    except urllib.error.URLError as e:
+        sys.exit(f"{name}: falha de rede: {e.reason}")
+    path = os.path.abspath(getattr(a, "log", None) or os.path.join(HOME, "respostas", f"{name}.jsonl"))
+    rec = {"quando": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "modelo": name, "api_model_pedido": m["api_model"],
+           "modelo_devolvido": raw.get("model"), "request_id": rid, "tempo_s": round(time.time() - t0, 2),
+           "uso": raw.get("usage"), "requisicao": body, "resposta": raw}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    rec["_arquivo"] = path
+    return raw, rec
+
+
+def _texto(raw):
+    """Texto da resposta. Se vier vazio, avisa o motivo provável (modelos de raciocínio gastam o limite pensando)."""
+    ch = raw["choices"][0]
+    txt = (ch["message"].get("content") or "").strip()
+    if not txt:
+        return (f"[resposta vazia; finish_reason={ch.get('finish_reason')}. Se for 'length', o limite de tokens acabou "
+                "antes da resposta (tokens de raciocínio contam): aumente --max-tokens]")
+    return txt
+
+
+def cmd_ask(a):
+    raw, rec = remote_chat(a.model, [{"role": "user", "content": a.prompt}], a, a.max_tokens, a.temperature, a.seed)
+    print(_texto(raw))
+    print(f"\n[tokens: {rec['uso']} | modelo devolvido: {rec['modelo_devolvido']} | registro: {rec['_arquivo']}]", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--models-dir", help="onde ficam os GGUF (padrão: $LOCALLLM_MODELS ou ~/.local/share/localllm/models)")
@@ -252,7 +340,16 @@ def main():
         p.add_argument("--port", type=int, default=8080 if nome == "serve" else 18080)
         p.add_argument("--host", default="127.0.0.1")
         p.add_argument("--cpu", action="store_true", help="sem GPU (muito mais lento)")
+        p.add_argument("--log", help="(só modelos remotos) arquivo .jsonl onde gravar as respostas")
         p.set_defaults(f=f)
+    p = sub.add_parser("ask", help="faz uma pergunta a um modelo remoto (API) e grava a resposta bruta")
+    p.add_argument("model", choices=[n for n in REG if is_remote(n)])
+    p.add_argument("prompt")
+    p.add_argument("--max-tokens", type=int, default=512)
+    p.add_argument("--temperature", type=float, default=None)
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--log", help="arquivo .jsonl onde gravar as respostas (padrão: <home>/respostas/<modelo>.jsonl)")
+    p.set_defaults(f=cmd_ask)
     a = ap.parse_args()
     a.f(a)
 
